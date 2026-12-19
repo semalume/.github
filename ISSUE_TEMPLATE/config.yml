@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Semalume specifications
+    url: https://semalume.github.io/docs/
+    about: SML 1-14 — the Sema language, artifact format, theme model, and conformance protocol.
+  - name: Semalume website
+    url: https://www.semalume.org
+    about: Project overview and playground.
+  - name: Security reports
+    url: https://github.com/semalume/.github/blob/main/SECURITY.md
+    about: Report vulnerabilities privately through GitHub Security Advisories.

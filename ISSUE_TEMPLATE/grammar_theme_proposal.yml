@@ -1,0 +1,48 @@
+name: Grammar or theme proposal
+description: Propose a new grammar port, semantics binding, or theme for the registry.
+title: "[proposal] "
+labels: ["grammar-proposal"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Grammar (language port)
+        - Theme
+        - Semantics / classification binding
+        - Formatting model
+    validations:
+      required: true
+  - type: input
+    id: identifier
+    attributes:
+      label: Language or theme id
+      description: The lowercase registry identifier.
+      placeholder: "e.g. json, markdown, metanorma"
+    validations:
+      required: true
+  - type: textarea
+    id: upstream
+    attributes:
+      label: Upstream source and license
+      description: Where does the definition come from (project, version, license, checksum)? Ports must record provenance (SML 14).
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and motivation
+      description: Which constructs, roles, or themes are covered? Any known gaps?
+    validations:
+      required: true
+  - type: dropdown
+    id: labels_hint
+    attributes:
+      label: Also relevant as
+      options:
+        - "—"
+        - "theme-proposal"
+        - "provenance"
+    validations:
+      required: false

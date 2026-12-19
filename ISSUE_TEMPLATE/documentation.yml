@@ -1,0 +1,25 @@
+name: Documentation
+description: Report incorrect, missing, or unclear documentation or specification text.
+title: "[docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Where?
+      description: Repository, file, section, or URL.
+      placeholder: "docs: SML 2 §3.4 / https://semalume.github.io/docs/..."
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested wording or fix
+    validations:
+      required: false
