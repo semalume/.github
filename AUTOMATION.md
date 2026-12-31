@@ -43,6 +43,12 @@ Conventions shared by the workflows:
   hand-edits version files or bumps versions on its own.
 - Release gates: CI green, the conformance suites replayed, and the published
   artifact positively contains its expected content.
+- Provenance gates: every release asset, `SHA256SUMS`, and SBOM is attested
+  with `actions/attest-build-provenance`; release workflows pass the
+  rebuild-and-compare verification where it exists; each runtime repository
+  runs the shared `verify-release-provenance` gate on release publication,
+  weekly, and on demand. See `PROVENANCE.md` for the policy, verification
+  commands, and documented limitations.
 
 ## Team permissions and repository access
 

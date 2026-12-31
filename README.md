@@ -9,3 +9,9 @@ Semalume organization.
 - `ISSUE_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md` — default issue and pull-request templates.
 - `AUTOMATION.md` — shared CI conventions, release identity and permission rules,
   team access, labels, and the Renovate preset.
+- `PROVENANCE.md` — supply-chain policy: signed release artifacts, artifact
+  attestations, reproducible builds, verification commands, and the provenance
+  CI gate.
+- `.github/workflows/verify-release-provenance.yml` — reusable CI gate that
+  verifies release checksums and artifact attestations for the fleet
+  repositories.
