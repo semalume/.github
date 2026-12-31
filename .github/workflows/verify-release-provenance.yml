@@ -1,0 +1,142 @@
+name: Verify release provenance
+
+# Reusable supply-chain gate for Semalume release repositories. Downloads the
+# assets of a published GitHub release, verifies SHA256SUMS, and verifies a
+# GitHub artifact attestation (Sigstore / SLSA build provenance) for every
+# asset. Fails the job, with a per-asset table in the step summary, when any
+# asset is unsigned or has an invalid attestation.
+#
+# Called from each runtime repository's .github/workflows/provenance.yml on
+# release:p published, a weekly schedule, and workflow_dispatch.
+
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: "Repository to verify (owner/name; default: the calling repository)"
+        required: false
+        type: string
+        default: ""
+      tag:
+        description: "Release tag to verify (default: latest published release)"
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Repository to verify (owner/name; default: this repository)"
+        required: false
+        type: string
+        default: ""
+      tag:
+        description: "Release tag to verify (default: latest published release)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  verify:
+    name: Verify release provenance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          repo="${INPUT_REPOSITORY:-$GITHUB_REPOSITORY}"
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)"
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::could not resolve a release tag for $repo"
+            exit 1
+          fi
+          echo "repository=$repo" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Verifying release $repo@$tag"
+
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ steps.release.outputs.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$TAG" --repo "$REPOSITORY" --dir "$RUNNER_TEMP/release"
+          ls -l "$RUNNER_TEMP/release"
+
+      - name: Verify release checksums
+        env:
+          REPOSITORY: ${{ steps.release.outputs.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release"
+          if [ ! -f "$dir/SHA256SUMS" ]; then
+            echo "::error::release $REPOSITORY@$TAG has no SHA256SUMS to verify"
+            exit 1
+          fi
+          (cd "$dir" && sha256sum -c SHA256SUMS)
+
+      - name: Verify artifact attestations for every release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ steps.release.outputs.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -uo pipefail
+          dir="$RUNNER_TEMP/release"
+          missing=()
+          invalid=()
+          verified=()
+          for file in "$dir"/*; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            if output="$(gh attestation verify "$file" --repo "$REPOSITORY" 2>&1)"; then
+              echo "ok - $name"
+              verified+=("$name")
+            else
+              echo "::error::$REPOSITORY@$TAG asset $name failed attestation verification"
+              echo "$output"
+              if printf '%s' "$output" | grep -Eqi '404|no attestation|no matching|not found'; then
+                missing+=("$name")
+              else
+                invalid+=("$name")
+              fi
+            fi
+          done
+
+          {
+            echo "### Release provenance: $REPOSITORY@$TAG"
+            echo
+            echo "| Asset | Result |"
+            echo "|---|---|"
+            for name in "${verified[@]}"; do
+              echo "| \`$name\` | verified |"
+            done
+            for name in "${missing[@]:-}"; do
+              [ -n "$name" ] || continue
+              echo "| \`$name\` | missing attestation |"
+            done
+            for name in "${invalid[@]:-}"; do
+              [ -n "$name" ] || continue
+              echo "| \`$name\` | invalid attestation |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${#missing[@]}" -ne 0 ] || [ "${#invalid[@]}" -ne 0 ]; then
+            echo "::error::release provenance gate failed: ${#missing[@]} asset(s) missing attestation, ${#invalid[@]} asset(s) with invalid attestation"
+            exit 1
+          fi
+          echo "Verified provenance for ${#verified[@]} release asset(s) of $REPOSITORY@$TAG"
